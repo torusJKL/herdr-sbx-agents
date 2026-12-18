@@ -1,0 +1,9 @@
+id = "local.sbx-agent"
+name = "sbx agent status"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Shows Claude Code status for Docker Sandbox (sbx run) panes as claude-sbx."
+platforms = ["windows"]
+
+[[startup]]
+command = ["pwsh", "-NoProfile", "-NonInteractive", "-File", "sbx-agent.ps1"]

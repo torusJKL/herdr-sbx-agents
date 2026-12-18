@@ -1,0 +1,57 @@
+▝▜██████▀  Opus 5.5 · Claude Max
+ ▝▝   ▝▝   /c/Users/GalBuki/Documents/Projects/doc-store
+
+
+❯ I have custom commands in my user profile .claude folder. But since this claude session runs in a sandboxed (Docker sbx) session it has no access to it.
+  How would I give it access or where do I put .claud configurations for the sbx sandboxed claude cli?
+
+  Listed 1 directory, ran 1 shell command · 1 failed
+
+● Your host's C:\Users\GalBuki\.claude isn't mounted into the sandbox. The sandbox has its own ~/.claude (/home/agent/.claude) that lives only inside the container. I checked the
+  mounts, and only two things come from your host:
+
+  ┌───────────────────────────────────────────────┬───────────────────────────────────────┬────────────────────────────┐
+  │                Path in sandbox                │              Comes from               │           Access           │
+  ├───────────────────────────────────────────────┼───────────────────────────────────────┼────────────────────────────┤
+  │ /c/Users/GalBuki/Documents/Projects/doc-store │ your project folder                   │ read-write                 │
+  ├───────────────────────────────────────────────┼───────────────────────────────────────┼────────────────────────────┤
+  │ ~/.claude/skills                              │ sbx's shared skills store on the host │ read-only, currently empty │
+  └───────────────────────────────────────────────┴───────────────────────────────────────┴────────────────────────────┘
+
+  So there are three places your commands can go.
+
+  1. The shared skills store (best for personal commands you want in every sandbox)
+
+  Anything in sbx's shared skills store shows up in every sandbox at ~/.claude/skills. It only holds skills, but in current Claude Code a skill and a custom command are the same
+  thing: each gives you a /name. To convert a command, change the layout:
+
+  commands/foo.md   →   skills/foo/SKILL.md
+
+  You can keep the file's contents as they are. Optionally, add name: and description: frontmatter at the top.
+
+  I don't know where sbx keeps this store on the host, and I can't run sbx from in here. To find it, look in sbx --help or the sbx docs for "skills", or put a test file in a likely
+  spot and I'll check whether it appears in ~/.claude/skills. The mount is read-only, so you add skills from the host side.
+
+  2. Project-level .claude/ (works now)
+
+  The project folder is mounted, so Claude reads doc-store/.claude/commands/ and doc-store/.claude/skills/. Your /opsx:* commands and openspec-* skills already load this way. To
+  keep personal commands out of git, list them in .git/info/exclude rather than .gitignore.
+
+  3. The sandbox's own ~/.claude/commands (quick, but only for this sandbox)
+
+  Commands you copy into /home/agent/.claude/commands/ work in the doc-store sandbox but are lost if it's removed. I can't read your host profile from here, so you'd first copy the
+  files into the project folder, and I'd move them into place.
+
+  Option 1 is the long-term fix, and option 2 works today. If you copy your command files into the project folder, I can convert them to the skill layout so they're ready for the
+  shared store.
+
+✻ Worked for 21s · done 3:35 PM
+
+※ recap: You want your custom Claude commands available in the doc-store sandbox, where only the shared skills store and the project folder come from your host. Next, copy your
+  command files into the project folder so I can convert them into skills. (turn off recaps in /config)
+                                                                                                                             control this session from your phone · /remote-control
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ bypass permissions on (shift+tab to cycle)

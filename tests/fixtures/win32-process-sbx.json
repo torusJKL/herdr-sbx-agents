@@ -1,0 +1,51 @@
+[
+  {
+    "ProcessId": 51508,
+    "ParentProcessId": 27912,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\"",
+    "CreationDate": "2026-12-18T15:56:11.6606370+02:00"
+  },
+  {
+    "ProcessId": 6880,
+    "ParentProcessId": 39180,
+    "Name": "sbx.exe",
+    "CommandLine": "C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe daemon start",
+    "CreationDate": "2026-12-18T16:18:56.9189370+02:00"
+  },
+  {
+    "ProcessId": 50144,
+    "ParentProcessId": 51508,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run --name doc-store",
+    "CreationDate": "2026-12-18T16:21:00.5133930+02:00"
+  },
+  {
+    "ProcessId": 55500,
+    "ParentProcessId": 6980,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoExit -Command \"if ($null -eq $global:__HerdrOriginalPrompt) { $global:__HerdrOriginalPrompt = $function:prompt; function global:prompt { $out = @(& $global:__HerdrOriginalPrompt) -join ' '; $loc = $ExecutionContext.SessionState.Path.CurrentLocation; if ($loc.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $loc.ProviderPath } catch {}; $esc = [string][char]27; $out += $esc + ']9;9;' + $loc.ProviderPath + $esc + '\\' }; $out } }\"",
+    "CreationDate": "2026-12-18T16:49:49.9695010+02:00"
+  },
+  {
+    "ProcessId": 38464,
+    "ParentProcessId": 6980,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoExit -Command \"if ($null -eq $global:__HerdrOriginalPrompt) { $global:__HerdrOriginalPrompt = $function:prompt; function global:prompt { $out = @(& $global:__HerdrOriginalPrompt) -join ' '; $loc = $ExecutionContext.SessionState.Path.CurrentLocation; if ($loc.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $loc.ProviderPath } catch {}; $esc = [string][char]27; $out += $esc + ']9;9;' + $loc.ProviderPath + $esc + '\\' }; $out } }\"",
+    "CreationDate": "2026-12-18T16:59:59.5460620+02:00"
+  },
+  {
+    "ProcessId": 57556,
+    "ParentProcessId": 55500,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run --name doc-store",
+    "CreationDate": "2026-12-18T17:33:57.5424940+02:00"
+  },
+  {
+    "ProcessId": 61044,
+    "ParentProcessId": 38464,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run --name doc-store",
+    "CreationDate": "2026-12-18T17:58:06.2200020+02:00"
+  }
+]

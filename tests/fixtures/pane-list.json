@@ -1,0 +1,60 @@
+{
+  "id": "cli:pane:list",
+  "result": {
+    "panes": [
+      {
+        "agent_status": "unknown",
+        "cwd": "C:\\Users\\GalBuki\\Syncthing\\doc-storage",
+        "focused": false,
+        "pane_id": "w3Q:p2",
+        "revision": 14,
+        "scroll": {
+          "max_offset_from_bottom": 0,
+          "offset_from_bottom": 0,
+          "viewport_rows": 57
+        },
+        "tab_id": "w3Q:t2",
+        "terminal_id": "term_662e99eb783ff3a",
+        "terminal_title": "✳ Sandbox access to .claude config",
+        "terminal_title_stripped": "Sandbox access to .claude config",
+        "workspace_id": "w3Q"
+      },
+      {
+        "agent_status": "unknown",
+        "cwd": "C:\\Users\\GalBuki\\Syncthing\\doc-storage",
+        "focused": false,
+        "pane_id": "w3Q:p4",
+        "revision": 12,
+        "scroll": {
+          "max_offset_from_bottom": 0,
+          "offset_from_bottom": 0,
+          "viewport_rows": 57
+        },
+        "tab_id": "w3Q:t4",
+        "terminal_id": "term_662e9c30cb15b3c",
+        "terminal_title": "✳ Claude Code",
+        "terminal_title_stripped": "Claude Code",
+        "workspace_id": "w3Q"
+      },
+      {
+        "agent": "claude",
+        "agent_status": "working",
+        "cwd": "C:\\Users\\GalBuki\\Syncthing\\herdr-agent-plugin",
+        "focused": true,
+        "pane_id": "w3Q:p5",
+        "revision": 6,
+        "scroll": {
+          "max_offset_from_bottom": 0,
+          "offset_from_bottom": 0,
+          "viewport_rows": 57
+        },
+        "tab_id": "w3Q:t5",
+        "terminal_id": "term_662ea4c84cb103d",
+        "terminal_title": "◑ sbx-claude-status-plugin OpenSpec tasks",
+        "terminal_title_stripped": "sbx-claude-status-plugin OpenSpec tasks",
+        "workspace_id": "w3Q"
+      }
+    ],
+    "type": "pane_list"
+  }
+}
