@@ -1,0 +1,58 @@
+[
+  {
+    "ProcessId": 70000,
+    "ParentProcessId": 1,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\"",
+    "CreationDate": "2026-12-19T09:00:00.0000000+02:00"
+  },
+  {
+    "ProcessId": 70001,
+    "ParentProcessId": 70000,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run codex",
+    "CreationDate": "2026-12-19T10:00:00.0000000+02:00"
+  },
+  {
+    "ProcessId": 70002,
+    "ParentProcessId": 70000,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run --name doc-store",
+    "CreationDate": "2026-12-19T10:01:00.0000000+02:00"
+  },
+  {
+    "ProcessId": 70003,
+    "ParentProcessId": 70000,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run doc-store",
+    "CreationDate": "2026-12-19T10:02:00.0000000+02:00"
+  },
+  {
+    "ProcessId": 70004,
+    "ParentProcessId": 70000,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run codex --name x",
+    "CreationDate": "2026-12-19T10:03:00.0000000+02:00"
+  },
+  {
+    "ProcessId": 70005,
+    "ParentProcessId": 70000,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run --cpus 4 --name doc-store",
+    "CreationDate": "2026-12-19T10:04:00.0000000+02:00"
+  },
+  {
+    "ProcessId": 70006,
+    "ParentProcessId": 70000,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run ./my-kit",
+    "CreationDate": "2026-12-19T10:05:00.0000000+02:00"
+  },
+  {
+    "ProcessId": 70007,
+    "ParentProcessId": 70000,
+    "Name": "sbx.exe",
+    "CommandLine": "\"C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\bin\\sbx.exe\" run claude -- --continue",
+    "CreationDate": "2026-12-19T10:06:00.0000000+02:00"
+  }
+]

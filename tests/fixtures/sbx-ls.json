@@ -1,0 +1,52 @@
+[
+  {
+    "name": "claude-git",
+    "id": "e87e1482-aaae-4fa8-9001-78b94ab1450f",
+    "agent": "claude",
+    "status": "stopped",
+    "last_used_at": "2026-12-14T15:02:42.0338677Z",
+    "mounts": [
+      "C:\\git:/c/git",
+      "C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\sandboxes\\state\\agent-skills:/home/agent/.claude/skills:ro"
+    ],
+    "workspaces": [
+      "C:\\git"
+    ],
+    "created_at": "2026-12-14T13:50:56Z",
+    "effective_working_dir": "/c/git"
+  },
+  {
+    "name": "claude-iGreen",
+    "id": "c9cca1cd-0f0d-4c8a-89b1-59b32aede8f4",
+    "agent": "claude",
+    "status": "stopped",
+    "last_used_at": "2026-12-18T14:17:41.2486478Z",
+    "mounts": [
+      "C:\\git\\iGreen:/c/git/iGreen",
+      "C:\\git\\worktrees:/c/git/worktrees",
+      "C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\sandboxes\\state\\agent-skills:/home/agent/.claude/skills:ro"
+    ],
+    "workspaces": [
+      "C:\\git\\iGreen",
+      "C:\\git\\worktrees"
+    ],
+    "created_at": "2026-12-14T15:03:48Z",
+    "effective_working_dir": "/c/git/iGreen"
+  },
+  {
+    "name": "doc-store",
+    "id": "cb2926f3-6fd5-4ee5-a472-00d6bced05c9",
+    "agent": "claude",
+    "status": "running",
+    "last_used_at": "2026-12-19T10:44:47.6837559Z",
+    "mounts": [
+      "C:\\Users\\GalBuki\\Documents\\Projects\\doc-store:/c/Users/GalBuki/Documents/Projects/doc-store",
+      "C:\\Users\\GalBuki\\AppData\\Local\\DockerSandboxes\\sandboxes\\state\\agent-skills:/home/agent/.claude/skills:ro"
+    ],
+    "workspaces": [
+      "C:\\Users\\GalBuki\\Documents\\Projects\\doc-store"
+    ],
+    "created_at": "2026-12-18T14:20:34Z",
+    "effective_working_dir": "/c/Users/GalBuki/Documents/Projects/doc-store"
+  }
+]

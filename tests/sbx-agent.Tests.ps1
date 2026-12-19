@@ -33,8 +33,8 @@ BeforeAll {
 
     function New-Record {
         <# .SYNOPSIS Builds a tracked pane record. #>
-        param([string]$PaneId, [int]$SbxPid, $LastText = $null, $ReportedState = $null)
-        return [pscustomobject]@{ PaneId = $PaneId; SbxPid = $SbxPid; LastText = $LastText; ReportedState = $ReportedState }
+        param([string]$PaneId, [int]$SbxPid, $LastText = $null, $ReportedState = $null, $Agent = 'claude', $Label = 'claude-sbx')
+        return [pscustomobject]@{ PaneId = $PaneId; SbxPid = $SbxPid; Agent = $Agent; Label = $Label; LastText = $LastText; ReportedState = $ReportedState }
     }
 
     function Get-Argv {
@@ -45,6 +45,7 @@ BeforeAll {
 
     $sbxExe = 'C:\Users\u\AppData\Local\DockerSandboxes\bin\sbx.exe'
     $script:SbxRun = "`"$sbxExe`" run --name doc-store"
+    $script:SbxLsJson = Read-Fixture 'sbx-ls.json'
 }
 
 Describe 'Script loading (1.4)' {
@@ -245,6 +246,7 @@ Describe 'Discovery (3.2)' {
             New-Proc 5 1 'sbx.exe' 'C:\x\sbx.exe daemon start' '2026-01-01T08:00:00'
         )
         Mock Get-ProcessTable { $script:Table }
+        Mock Invoke-Sbx { New-HerdrResult $script:SbxLsJson }
         Mock Invoke-Herdr { New-HerdrResult }
         Mock Invoke-Herdr -ParameterFilter { (Get-Argv $Arguments) -eq 'pane list' } {
             New-HerdrResult '{"result":{"panes":[{"pane_id":"w1:p0","agent":"claude"},{"pane_id":"w1:p1"},{"pane_id":"w1:p2"},{"pane_id":"w1:p3","agent":"claude-sbx"}]}}'
@@ -284,6 +286,8 @@ Describe 'Discovery (3.2)' {
         Invoke-Tick -State $State
         $State.Tracked.Keys | Should -Be @('w1:p1')
         $State.Tracked['w1:p1'].SbxPid | Should -Be 200
+        $State.Tracked['w1:p1'].Agent | Should -Be 'claude'
+        $State.Tracked['w1:p1'].Label | Should -Be 'claude-sbx'
         Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'process-info' } -Times 1 -Exactly
         Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'process-info' -and $Arguments[3] -eq 'w1:p0' } -Times 0 -Exactly
     }
@@ -359,6 +363,7 @@ Describe 'Report and release (3.4)' {
         $State.Tracked['w1:p2'] = New-Record 'w1:p2' 201
         $State.LastPidKey = '200,201'
         Mock Get-SbxPids { @(200, 201) }
+        Mock Invoke-Sbx { New-HerdrResult $script:SbxLsJson }
         Mock Invoke-Herdr { New-HerdrResult }
         Mock Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'read' } { New-HerdrResult "screen of $($Arguments[2])" }
         Mock Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'explain' } { New-HerdrResult '{"state":"working","skip_state_update":false}' }
@@ -431,6 +436,7 @@ Describe 'Lifetime (4.1, 4.2)' {
         $script:Dir = Join-Path $TestDrive ([guid]::NewGuid())
         $script:Waits = 0
         $script:Server = [pscustomobject]@{ Id = 4242 }
+        Mock Invoke-Sbx { New-HerdrResult $script:SbxLsJson }
         Mock Invoke-Herdr { New-HerdrResult }
     }
 
@@ -472,5 +478,243 @@ Describe 'Lifetime (4.1, 4.2)' {
         Start-SbxAgent -StateDir $Dir -Server $Server
         Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'report-agent' } -Times 1 -Exactly
         Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'release-agent' } -Times 0 -Exactly
+    }
+}
+
+Describe 'Agent resolution (any-agent 2.1-2.3)' {
+    BeforeAll {
+        $script:Rows = @($SbxLsJson | ConvertFrom-Json)
+        $script:AgentTable = @((Read-Fixture 'win32-process-sbx-agents.json') | ConvertFrom-Json)
+        function Get-FixtureCommandLine {
+            <# .SYNOPSIS Returns the fixture command line that ends with the given sbx arguments. #>
+            param([string]$Suffix)
+            return @($script:AgentTable | Where-Object { $_.Name -eq 'sbx.exe' -and $_.CommandLine.EndsWith(" $Suffix") })[0].CommandLine
+        }
+    }
+
+    It 'resolves the fixture command line "sbx <Suffix>" to <Expected>' -ForEach @(
+        @{ Suffix = 'run codex'; Expected = 'codex'; NeedsList = $false }
+        @{ Suffix = 'run --name doc-store'; Expected = 'claude'; NeedsList = $true }
+        @{ Suffix = 'run doc-store'; Expected = 'claude'; NeedsList = $true }
+        @{ Suffix = 'run codex --name x'; Expected = 'codex'; NeedsList = $false }
+        @{ Suffix = 'run --cpus 4 --name doc-store'; Expected = 'claude'; NeedsList = $true }
+        @{ Suffix = 'run ./my-kit'; Expected = $null; NeedsList = $true }
+        @{ Suffix = 'run claude -- --continue'; Expected = 'claude'; NeedsList = $false }
+    ) {
+        $commandLine = Get-FixtureCommandLine $Suffix
+        $commandLine | Should -Not -BeNullOrEmpty
+        Resolve-SandboxAgent -CommandLine $commandLine -SandboxList $Rows | Should -Be $Expected
+        Test-NeedsSandboxList $commandLine | Should -Be $NeedsList
+    }
+
+    It 'does not take a flag value as the agent' {
+        Resolve-SandboxAgent -CommandLine "$sbxExe run --cpus 4" -SandboxList $Rows | Should -BeNullOrEmpty
+    }
+
+    It 'reads --name=X' {
+        Resolve-SandboxAgent -CommandLine "$sbxExe run --name=doc-store" -SandboxList $Rows | Should -Be 'claude'
+    }
+
+    It 'leaves a name missing from sbx ls unresolved' {
+        Resolve-SandboxAgent -CommandLine "$sbxExe run --name no-such-sandbox" -SandboxList $Rows | Should -BeNullOrEmpty
+    }
+
+    It 'ignores agent-looking arguments after --' {
+        $commandLine = "$sbxExe run --name no-such-sandbox -- codex"
+        Resolve-SandboxAgent -CommandLine $commandLine -SandboxList $Rows | Should -BeNullOrEmpty
+        Get-SandboxNameCandidates $commandLine | Should -Be @('no-such-sandbox')
+    }
+
+    It 'leaves a named sandbox unresolved without an sbx ls result' {
+        Resolve-SandboxAgent -CommandLine "$sbxExe run --name doc-store" -SandboxList $null | Should -BeNullOrEmpty
+    }
+
+    It 'does not use a kit reference that sbx ls gives as the agent' {
+        $rows = @([pscustomobject]@{ name = 'kit-box'; agent = 'ghcr.io/foo/my-agent:latest' })
+        Resolve-SandboxAgent -CommandLine "$sbxExe run --name kit-box" -SandboxList $rows | Should -BeNullOrEmpty
+    }
+
+    It 'needs no sbx ls lookup for a command line without a name' {
+        Test-NeedsSandboxList "$sbxExe run" | Should -BeFalse
+    }
+
+    It 'labels <Agent> as <Expected>' -ForEach @(
+        @{ Agent = 'claude'; Expected = 'claude-sbx' }
+        @{ Agent = 'codex'; Expected = 'codex-sbx' }
+        @{ Agent = 'docker-agent'; Expected = 'docker-agent-sbx' }
+        @{ Agent = $null; Expected = 'sbx' }
+        @{ Agent = './my-kit'; Expected = 'sbx' }
+        @{ Agent = 'ghcr.io/foo/my-agent:latest'; Expected = 'sbx' }
+    ) {
+        Get-AgentLabel $Agent | Should -Be $Expected
+    }
+
+    It 'returns the quoted executable path of a command line' {
+        Get-SbxExecutable "`"$sbxExe`" run codex" | Should -Be $sbxExe
+    }
+}
+
+Describe 'Invoke-Sbx and sbx ls (any-agent 3.1)' {
+    BeforeEach { $script:State = New-TestState }
+
+    It 'returns a non-zero exit code and stderr without throwing' {
+        $result = Invoke-Sbx -Executable (Get-Command pwsh).Source -Arguments @('-NoProfile', '-Command', '[Console]::Error.WriteLine(''boom''); exit 3')
+        $result.ExitCode | Should -Be 3
+        $result.ErrorText | Should -Match 'boom'
+    }
+
+    It 'kills a call that passes the timeout and returns -1' {
+        $elapsed = Measure-Command {
+            $script:Result = Invoke-Sbx -Executable (Get-Command pwsh).Source -Arguments @('-NoProfile', '-Command', 'Start-Sleep 30') -TimeoutMilliseconds 1500
+        }
+        $Result.ExitCode | Should -Be -1
+        $Result.ErrorText | Should -Match 'timed out'
+        $elapsed.TotalSeconds | Should -BeLessThan 15
+    }
+
+    It 'falls back to sbx on PATH for a missing executable and never throws' {
+        { Invoke-Sbx -Executable (Join-Path $TestDrive 'no-such-sbx.exe') -Arguments @('--help') -TimeoutMilliseconds 1000 } | Should -Not -Throw
+    }
+
+    It 'resolves the agent from a successful mocked sbx ls' {
+        Mock Invoke-Sbx { New-HerdrResult $script:SbxLsJson }
+        $rows = Get-SandboxList -State $State -Executable $sbxExe
+        Resolve-SandboxAgent -CommandLine $SbxRun -SandboxList $rows | Should -Be 'claude'
+        Should -Invoke Invoke-Sbx -ParameterFilter { $Executable -eq $sbxExe -and ($Arguments -join ' ') -eq 'ls --json' } -Times 1 -Exactly
+    }
+
+    It 'leaves the agent unresolved and logs on <Case>' -ForEach @(
+        @{ Case = 'a non-zero exit'; Result = @{ ExitCode = 1; Output = ''; ErrorText = 'daemon not running' }; Log = 'sbx ls exit 1: daemon not running' }
+        @{ Case = 'invalid JSON'; Result = @{ ExitCode = 0; Output = '[{"name":'; ErrorText = '' }; Log = 'sbx ls invalid JSON' }
+        @{ Case = 'a timeout'; Result = @{ ExitCode = -1; Output = ''; ErrorText = 'timed out after 5000 ms' }; Log = 'timed out' }
+    ) {
+        $script:SbxResult = [pscustomobject]$Result
+        Mock Invoke-Sbx { $script:SbxResult }
+        $rows = Get-SandboxList -State $State -Executable $sbxExe
+        Resolve-SandboxAgent -CommandLine $SbxRun -SandboxList $rows | Should -BeNullOrEmpty
+        Get-AgentLabel (Resolve-SandboxAgent -CommandLine $SbxRun -SandboxList $rows) | Should -Be 'sbx'
+        Get-Content $State.LogFile -Raw | Should -Match ([regex]::Escape($Log))
+    }
+}
+
+Describe 'Discovery resolves agents (any-agent 3.2)' {
+    BeforeEach {
+        $script:State = New-TestState
+        $script:Table = @(
+            New-Proc 100 1 'pwsh.exe' 'pwsh' '2026-01-01T09:00:00'
+            New-Proc 101 1 'pwsh.exe' 'pwsh' '2026-01-01T09:00:00'
+            New-Proc 102 1 'pwsh.exe' 'pwsh' '2026-01-01T09:00:00'
+            New-Proc 200 100 'sbx.exe' "`"$sbxExe`" run codex"
+            New-Proc 201 101 'sbx.exe' "`"$sbxExe`" run --name doc-store"
+            New-Proc 202 102 'sbx.exe' "`"$sbxExe`" run ./my-kit"
+        )
+        Mock Get-ProcessTable { $script:Table }
+        Mock Invoke-Sbx { New-HerdrResult $script:SbxLsJson }
+        Mock Invoke-Herdr { New-HerdrResult }
+        Mock Invoke-Herdr -ParameterFilter { (Get-Argv $Arguments) -eq 'pane list' } {
+            New-HerdrResult '{"result":{"panes":[{"pane_id":"w1:p1"},{"pane_id":"w1:p2"},{"pane_id":"w1:p3"}]}}'
+        }
+        Mock Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'process-info' } {
+            $shell = @{ 'w1:p1' = 100; 'w1:p2' = 101; 'w1:p3' = 102 }[$Arguments[3]]
+            New-HerdrResult "{`"result`":{`"process_info`":{`"shell_pid`":$shell}}}"
+        }
+    }
+
+    It 'does not call sbx ls for sbx run codex' {
+        $script:Table = @($Table[0], $Table[3])
+        Update-Discovery -State $State | Should -BeTrue
+        Should -Invoke Invoke-Sbx -Times 0 -Exactly
+        $State.Tracked['w1:p1'].Agent | Should -Be 'codex'
+        $State.Tracked['w1:p1'].Label | Should -Be 'codex-sbx'
+    }
+
+    It 'calls sbx ls once for two panes that both need it and stores each agent and label' {
+        Update-Discovery -State $State | Should -BeTrue
+        Should -Invoke Invoke-Sbx -Times 1 -Exactly
+        Should -Invoke Invoke-Sbx -ParameterFilter { $Executable -eq $sbxExe } -Times 1 -Exactly
+        $State.Tracked['w1:p1'].Agent | Should -Be 'codex'
+        $State.Tracked['w1:p1'].Label | Should -Be 'codex-sbx'
+        $State.Tracked['w1:p2'].Agent | Should -Be 'claude'
+        $State.Tracked['w1:p2'].Label | Should -Be 'claude-sbx'
+        $State.Tracked['w1:p3'].Agent | Should -BeNullOrEmpty
+        $State.Tracked['w1:p3'].Label | Should -Be 'sbx'
+    }
+
+    It 'stores sbx and no agent for a named sandbox when sbx ls fails' {
+        Mock Invoke-Sbx { New-HerdrResult -ExitCode 1 -ErrorText 'daemon not running' }
+        $script:Table = @($Table[1], $Table[4])
+        Update-Discovery -State $State | Should -BeTrue
+        $State.Tracked['w1:p2'].Agent | Should -BeNullOrEmpty
+        $State.Tracked['w1:p2'].Label | Should -Be 'sbx'
+        Get-Content $State.LogFile -Raw | Should -Match 'daemon not running'
+    }
+}
+
+Describe 'Status per agent (any-agent 3.3)' {
+    BeforeEach {
+        $script:State = New-TestState
+        $State.LastPidKey = '200'
+        $script:Screen = 'screen 0'
+        Mock Get-SbxPids { @(200) }
+        Mock Invoke-Herdr { New-HerdrResult }
+        Mock Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'read' } { New-HerdrResult $script:Screen }
+        Mock Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'explain' } { New-HerdrResult '{"state":"working","skip_state_update":false}' }
+    }
+
+    It 'classifies a Codex pane with Codex rules and reports it as codex-sbx' {
+        $State.Tracked['w1:p1'] = New-Record 'w1:p1' 200 -Agent 'codex' -Label 'codex-sbx'
+        Invoke-Tick -State $State
+        Should -Invoke Invoke-Herdr -ParameterFilter { (Get-Argv $Arguments) -eq "agent explain --file $($State.ScreenFile) --agent codex --json" } -Times 1 -Exactly
+        Should -Invoke Invoke-Herdr -ParameterFilter { (Get-Argv $Arguments) -eq 'pane report-agent w1:p1 --source custom:sbx-agent --agent codex-sbx --state working' } -Times 1 -Exactly
+    }
+
+    It 'reports an unresolved pane unknown once, without reading or classifying it' {
+        $State.Tracked['w1:p1'] = New-Record 'w1:p1' 200 -Agent $null -Label 'sbx'
+        foreach ($i in 1..3) { $script:Screen = "screen $i"; Invoke-Tick -State $State }
+        Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'read' } -Times 0 -Exactly
+        Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'explain' } -Times 0 -Exactly
+        Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'report-agent' } -Times 1 -Exactly
+        Should -Invoke Invoke-Herdr -ParameterFilter { (Get-Argv $Arguments) -eq 'pane report-agent w1:p1 --source custom:sbx-agent --agent sbx --state unknown' } -Times 1 -Exactly
+    }
+
+    It 'reports a shell-sbx pane unknown once while its screen changes' {
+        Mock Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'explain' } { New-HerdrResult '{"state":"unknown","skip_state_update":false,"fallback_reason":"unknown_agent"}' }
+        $State.Tracked['w1:p1'] = New-Record 'w1:p1' 200 -Agent 'shell' -Label 'shell-sbx'
+        foreach ($i in 1..3) { $script:Screen = "screen $i"; Invoke-Tick -State $State }
+        Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'explain' -and $Arguments[5] -eq 'shell' } -Times 3 -Exactly
+        Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'report-agent' } -Times 1 -Exactly
+        Should -Invoke Invoke-Herdr -ParameterFilter { (Get-Argv $Arguments) -eq 'pane report-agent w1:p1 --source custom:sbx-agent --agent shell-sbx --state unknown' } -Times 1 -Exactly
+    }
+}
+
+Describe 'Release and candidates per label (any-agent 3.4)' {
+    It 'releases a codex-sbx pane under its label' {
+        $state = New-TestState
+        $state.Tracked['w1:p1'] = New-Record 'w1:p1' 200 -Agent 'codex' -Label 'codex-sbx'
+        Mock Invoke-Herdr { New-HerdrResult }
+        Invoke-Release -State $state -PaneId 'w1:p1'
+        Should -Invoke Invoke-Herdr -ParameterFilter { (Get-Argv $Arguments) -eq 'pane release-agent w1:p1 --source custom:sbx-agent --agent codex-sbx' } -Times 1 -Exactly
+        $state.Tracked.Count | Should -Be 0
+    }
+
+    It 'keeps unlabelled and sbx-labelled panes as candidates and skips agents herdr found itself' {
+        $panes = @('{"result":{"panes":[{"pane_id":"a","agent":"claude"},{"pane_id":"b","agent":"codex"},{"pane_id":"c","agent":"claude-sbx"},{"pane_id":"d","agent":"codex-sbx"},{"pane_id":"e","agent":"sbx"},{"pane_id":"f"}]}}' | ConvertFrom-Json).result.panes
+        (Select-CandidatePanes -Panes $panes).pane_id | Should -Be @('c', 'd', 'e', 'f')
+    }
+
+    It 'checks only candidate panes in discovery' {
+        $state = New-TestState
+        Mock Invoke-Herdr { New-HerdrResult }
+        Mock Invoke-Herdr -ParameterFilter { (Get-Argv $Arguments) -eq 'pane list' } {
+            New-HerdrResult '{"result":{"panes":[{"pane_id":"a","agent":"claude"},{"pane_id":"b","agent":"codex"},{"pane_id":"c","agent":"claude-sbx"},{"pane_id":"d","agent":"codex-sbx"},{"pane_id":"e","agent":"sbx"},{"pane_id":"f"}]}}'
+        }
+        Mock Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'process-info' } { New-HerdrResult '{"result":{"process_info":{"shell_pid":999}}}' }
+        $null = Find-PaneSandboxes -State $state -Processes @() -SandboxCount 1
+        Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'process-info' } -Times 4 -Exactly
+        Should -Invoke Invoke-Herdr -ParameterFilter { $Arguments[1] -eq 'process-info' -and $Arguments[3] -in @('a', 'b') } -Times 0 -Exactly
+    }
+
+    It 'no longer defines a script-wide agent label' {
+        Get-Variable -Name AgentLabel -Scope Script -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 }
